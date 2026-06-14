@@ -40,7 +40,11 @@ class LlmChat:
             return self._generate_fallback_response(message.text)
 
         try:
-            client = AsyncOpenAI(api_key=api_key)
+            client_kwargs = {"api_key": api_key}
+            base_url = os.environ.get("LLM_BASE_URL")
+            if base_url:
+                client_kwargs["base_url"] = base_url
+            client = AsyncOpenAI(**client_kwargs)
             response = await client.chat.completions.create(
                 model=self.model_name,
                 messages=[
