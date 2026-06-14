@@ -1,0 +1,89 @@
+{
+  "clause_classifier": {
+    "accuracy": 0.75,
+    "cv_mean": 0.4,
+    "cv_std": 0.1224744871391589,
+    "train_size": 32,
+    "test_size": 8,
+    "report": {
+      "beneficial": {
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1-score": 0.8,
+        "support": 4.0
+      },
+      "harmful": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1-score": 0.6666666666666666,
+        "support": 4.0
+      },
+      "accuracy": 0.75,
+      "macro avg": {
+        "precision": 0.8333333333333333,
+        "recall": 0.75,
+        "f1-score": 0.7333333333333334,
+        "support": 8.0
+      },
+      "weighted avg": {
+        "precision": 0.8333333333333333,
+        "recall": 0.75,
+        "f1-score": 0.7333333333333334,
+        "support": 8.0
+      }
+    }
+  },
+  "risk_scorer": {
+    "mse": 15.84539375,
+    "rmse": 3.98062730609134,
+    "r2": -0.32910249017038007,
+    "train_size": 16,
+    "test_size": 4
+  },
+  "document_classifier": {
+    "accuracy": 0.8333333333333334,
+    "cv_mean": 0.7000000000000001,
+    "cv_std": 0.08164965809277262,
+    "train_size": 24,
+    "test_size": 6,
+    "report": {
+      "credit_card": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 2.0
+      },
+      "lease": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1-score": 0.6666666666666666,
+        "support": 2.0
+      },
+      "loan": {
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1-score": 0.8,
+        "support": 2.0
+      },
+      "accuracy": 0.8333333333333334,
+      "macro avg": {
+        "precision": 0.8888888888888888,
+        "recall": 0.8333333333333334,
+        "f1-score": 0.8222222222222223,
+        "support": 6.0
+      },
+      "weighted avg": {
+        "precision": 0.8888888888888888,
+        "recall": 0.8333333333333334,
+        "f1-score": 0.8222222222222223,
+        "support": 6.0
+      }
+    }
+  },
+  "timestamp": "2026-05-21T22:45:55.509483",
+  "training_data_sizes": {
+    "clause_classifier": 40,
+    "risk_scorer": 20,
+    "document_classifier": 30
+  }
+}
