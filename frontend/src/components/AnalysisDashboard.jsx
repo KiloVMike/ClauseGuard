@@ -163,7 +163,7 @@ export function AnalysisDashboard({
                   <CardContent>
                     <ul className="space-y-2">
                       {analysis.checklist.map((item, i) => (
-                        <li key={`checklist-${i}-${item.substring(0, 15)}`} className="flex items-start gap-2 text-sm">
+                        <li key={i} className="flex items-start gap-2 text-sm">
                           <CheckCircle className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
                           <span>{item}</span>
                         </li>
@@ -185,7 +185,7 @@ export function AnalysisDashboard({
                   <CardContent>
                     <ul className="space-y-2">
                       {analysis.questions_for_lender.map((item, i) => (
-                        <li key={`question-${i}-${item.substring(0, 15)}`} className="flex items-start gap-2 text-sm">
+                        <li key={i} className="flex items-start gap-2 text-sm">
                           <span className="font-mono text-muted-foreground">{i + 1}.</span>
                           <span>{item}</span>
                         </li>
@@ -207,7 +207,7 @@ export function AnalysisDashboard({
                   <CardContent>
                     <ul className="space-y-2">
                       {analysis.alternatives_if_refused.map((item, i) => (
-                        <li key={`alternative-${i}-${item.substring(0, 15)}`} className="flex items-start gap-2 text-sm">
+                        <li key={i} className="flex items-start gap-2 text-sm">
                           <span className="font-mono text-muted-foreground">•</span>
                           <span>{item}</span>
                         </li>

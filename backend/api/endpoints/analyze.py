@@ -1,4 +1,5 @@
 """Analysis endpoints."""
+import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -7,6 +8,7 @@ from api.deps import get_database, get_required_user
 from models.document import get_document, update_document_status, get_user_documents, delete_document
 from models.analysis import create_analysis, get_document_analysis, delete_document_analyses
 from services.llm_service import analyze_document, analyze_clauses_detailed
+from services.chunking_service import chunk_text
 from services.vector_store import delete_document_collection
 from ml.clause_classifier import classify_clauses
 from ml.risk_scorer import score_document_risk
@@ -56,25 +58,149 @@ def _merge_ml_classifications(clauses: list) -> list:
     return clauses
 
 
-def _build_final_result(risk_result: dict, llm_result: dict, clauses: list) -> dict:
+def _generate_ml_clauses(text: str) -> list:
+    """Generate clause objects from ML predictions when LLM is unavailable."""
+    chunks = chunk_text(text[:15000], chunk_size=250, overlap=30, min_chunk_size=50)
+    if not chunks:
+        return []
+
+    chunk_texts = [c['text'][:500] for c in chunks]
+    predictions = classify_clauses(chunk_texts)
+
+    clauses = []
+    for i, (chunk, pred) in enumerate(zip(chunks, predictions)):
+        if not chunk['text'].strip():
+            continue
+
+        title = chunk['text'][:80].split('.')[0].strip()[:60] or f"Clause {i+1}"
+        risk_level = 'BENEFICIAL' if pred['prediction'] == 'beneficial' else 'HIGH'
+        confidence = pred['confidence']
+
+        clauses.append({
+            'clause_id': str(uuid.uuid4())[:8],
+            'title': title,
+            'text': chunk['text'],
+            'risk_level': risk_level,
+            'category': pred['prediction'],
+            'confidence': confidence,
+            'risk_score': round((1 - confidence) * 10, 1) if pred['prediction'] == 'beneficial' else round(confidence * 10, 1),
+            'explanation': f"ML classified as {pred['prediction']} (confidence: {confidence:.0%})",
+        })
+
+    return clauses
+
+
+def _generate_fallback_checklist(clauses: list) -> list:
+    """Generate basic checklist items from ML clause data."""
+    items = []
+    harmful = [c for c in clauses if c.get('category') == 'harmful']
+    beneficial = [c for c in clauses if c.get('category') == 'beneficial']
+
+    if harmful:
+        items.append(f"Review {len(harmful)} potentially harmful clause(s) identified in the document")
+        items.append("Consider negotiating or requesting removal of harmful terms")
+    if beneficial:
+        items.append(f"Benefit from {len(beneficial)} favorable clause(s) found in your favor")
+    items.append("Document overall risk score should be reviewed")
+    items.append("Seek legal advice if any terms are unclear")
+    return items
+
+
+def _generate_fallback_questions(clauses: list) -> list:
+    """Generate basic questions from harmful clause data."""
+    harmful = [c for c in clauses if c.get('category') == 'harmful']
+    if not harmful:
+        return ["Are there any hidden fees or charges not disclosed?"]
+
+    questions = []
+    for c in harmful[:5]:
+        text = c.get('text', '')[:80]
+        questions.append(f"Can you clarify the term regarding: '{text}...'")
+    questions.append("Are there any penalties or fees I should be aware of?")
+    return questions
+
+
+def _generate_fallback_alternatives(clauses: list) -> list:
+    """Generate basic alternatives from harmful clause data."""
+    harmful = [c for c in clauses if c.get('category') == 'harmful']
+    if not harmful:
+        return ["Request a simplified version of the agreement with clearer terms"]
+
+    alternatives = []
+    for c in harmful[:3]:
+        cat = c.get('category', 'harmful')
+        if 'penalty' in c.get('text', '').lower():
+            alternatives.append("Request removal or reduction of penalty clauses")
+        elif 'waive' in c.get('text', '').lower():
+            alternatives.append("Negotiate to retain your legal rights instead of waiving them")
+        elif 'fee' in c.get('text', '').lower():
+            alternatives.append("Ask for a detailed fee schedule and negotiate fee reductions")
+    if not alternatives:
+        alternatives.append("Request modifications to reduce risk exposure")
+    alternatives.append("Compare with alternative lenders offering more favorable terms")
+    return alternatives
+
+
+def _build_final_result(risk_result: dict, llm_result: dict, clauses: list, source_text: str = None) -> dict:
     """Combine ML and LLM outputs into the final analysis payload."""
     llm_score = llm_result.get('overall_risk_score')
     ml_score = risk_result.get('score')
 
-    score = llm_score if llm_score is not None else ml_score
-    score = 5.0 if score is None else float(score)
+    is_fallback = llm_result.get('llm_fallback')
+
+    if is_fallback:
+        print("Warning: LLM returned fallback response, using ML score")
+        score = ml_score if ml_score is not None else 5.0
+    else:
+        score = llm_score if llm_score is not None else ml_score
+        score = 5.0 if score is None else float(score)
+
     rating, recommendation = _score_to_rating(score)
+
+    # If LLM failed and no clauses, generate from ML
+    if not clauses and is_fallback and source_text:
+        clauses = _generate_ml_clauses(source_text)
+
+    summary = llm_result.get('summary', '')
+    if not summary:
+        summary = _generate_fallback_summary(score, rating, recommendation, clauses)
+
+    checklist = llm_result.get('checklist', [])
+    if not checklist and is_fallback:
+        checklist = _generate_fallback_checklist(clauses)
+
+    questions = llm_result.get('questions_for_lender', [])
+    if not questions and is_fallback:
+        questions = _generate_fallback_questions(clauses)
+
+    alternatives = llm_result.get('alternatives_if_refused', [])
+    if not alternatives and is_fallback:
+        alternatives = _generate_fallback_alternatives(clauses)
 
     return {
         'overall_risk_score': round(score, 1),
         'overall_rating': rating,
         'recommendation': recommendation,
-        'summary': llm_result.get('summary', ''),
+        'summary': summary,
         'clauses': clauses,
-        'checklist': llm_result.get('checklist', []),
-        'questions_for_lender': llm_result.get('questions_for_lender', []),
-        'alternatives_if_refused': llm_result.get('alternatives_if_refused', []),
+        'checklist': checklist,
+        'questions_for_lender': questions,
+        'alternatives_if_refused': alternatives,
     }
+
+
+def _generate_fallback_summary(score: float, rating: str, recommendation: str, clauses: list) -> str:
+    """Generate a summary from available data when LLM summary is missing."""
+    parts = [f"Overall risk score is {round(score, 1)} out of 10 - rated as {rating}."]
+    if recommendation:
+        parts.append(f"Recommendation: {recommendation}.")
+    harmful = [c for c in clauses if c.get('category') == 'harmful']
+    beneficial = [c for c in clauses if c.get('category') == 'beneficial']
+    if harmful:
+        parts.append(f"Found {len(harmful)} potentially harmful clause(s) that may need attention.")
+    if beneficial:
+        parts.append(f"Identified {len(beneficial)} beneficial clause(s) in your favor.")
+    return " ".join(parts)
 
 
 def _score_to_rating(score: float) -> tuple:
@@ -117,7 +243,7 @@ async def analyze_document_endpoint(req: AnalyzeRequest, request: Request):
         clauses = await _run_clause_analysis(extracted_text, document_type)
         clauses = _merge_ml_classifications(clauses)
 
-        result = _build_final_result(risk_result, llm_result, clauses)
+        result = _build_final_result(risk_result, llm_result, clauses, source_text=extracted_text)
 
         analysis = await create_analysis(db, req.document_id, result)
         await update_document_status(db, req.document_id, 'analyzed', datetime.now(timezone.utc))

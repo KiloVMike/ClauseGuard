@@ -1,5 +1,7 @@
 """Vector store service using ChromaDB."""
 import os
+import asyncio
+from functools import partial
 import chromadb
 from chromadb.config import Settings
 from typing import List, Optional, Dict, Any
@@ -27,6 +29,35 @@ def get_collection_name(document_id: str) -> str:
     """Generate collection name for a document."""
     # ChromaDB collection names must be 3-63 chars, alphanumeric with underscores
     return f"doc_{document_id.replace('-', '_')[:50]}"
+
+
+_THREAD_POOL = None
+
+
+def _get_thread_pool():
+    global _THREAD_POOL
+    if _THREAD_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _THREAD_POOL = ThreadPoolExecutor(max_workers=2)
+    return _THREAD_POOL
+
+
+async def create_document_collection_async(document_id: str, chunks: List[dict], metadatas: Optional[List[dict]] = None) -> int:
+    """Async wrapper for create_document_collection."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _get_thread_pool(),
+        partial(create_document_collection, document_id, chunks, metadatas)
+    )
+
+
+async def query_document_async(document_id: str, query: str, n_results: int = 5) -> List[dict]:
+    """Async wrapper for query_document."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _get_thread_pool(),
+        partial(query_document, document_id, query, n_results)
+    )
 
 
 def create_document_collection(document_id: str, chunks: List[dict], metadatas: Optional[List[dict]] = None) -> int:

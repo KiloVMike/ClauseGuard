@@ -70,7 +70,7 @@ export function ChatInterface({
           ) : (
             messages.map((message, index) => (
               <div
-                key={`${message.role}-${index}-${message.content.substring(0, 20)}`}
+                key={index}
                 className={`flex ${
                   message.role === 'user' ? 'justify-end' : 'justify-start'
                 }`}

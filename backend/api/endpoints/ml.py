@@ -1,8 +1,9 @@
 """ML model endpoints."""
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from typing import List, Optional
 
+from api.deps import get_required_user
 from ml.model_trainer import train_all_models, get_training_metrics, evaluate_models
 from ml.clause_classifier import classify_clause, classify_clauses
 from ml.risk_scorer import score_document_risk
@@ -20,8 +21,9 @@ class BatchClassifyRequest(BaseModel):
 
 
 @router.post("/train")
-async def train_models():
-    """Train all ML models."""
+async def train_models(request: Request):
+    """Train all ML models (requires authentication)."""
+    await get_required_user(request)
     try:
         results = train_all_models()
         return {
@@ -33,8 +35,9 @@ async def train_models():
 
 
 @router.get("/metrics")
-async def get_metrics():
-    """Get training metrics for all models."""
+async def get_metrics(request: Request):
+    """Get training metrics for all models (requires authentication)."""
+    await get_required_user(request)
     metrics = get_training_metrics()
     evaluation = evaluate_models()
     

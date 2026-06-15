@@ -1,15 +1,22 @@
 """Text chunking service with sentence awareness."""
 import re
-import spacy
-from typing import List
+from typing import List, Optional
 
-# Load SpaCy model
-try:
-    nlp = spacy.load("en_core_web_sm")
-except Exception:
-    import subprocess
-    subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"])
-    nlp = spacy.load("en_core_web_sm")
+_nlp: Optional[object] = None
+
+
+def _get_nlp():
+    global _nlp
+    if _nlp is not None:
+        return _nlp
+    import spacy
+    try:
+        _nlp = spacy.load("en_core_web_sm")
+    except OSError:
+        import subprocess
+        subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"], check=True)
+        _nlp = spacy.load("en_core_web_sm")
+    return _nlp
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +83,7 @@ def chunk_text(
     Returns:
         List of chunk dicts: {text, chunk_index, char_count}
     """
-    doc = nlp(text)
+    doc = _get_nlp()(text)
     sentences = [sent.text.strip() for sent in doc.sents if sent.text.strip()]
 
     chunks: list = []

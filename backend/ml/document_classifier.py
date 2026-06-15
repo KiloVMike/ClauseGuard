@@ -13,9 +13,9 @@ from sklearn.metrics import classification_report, accuracy_score
 
 from core.config import ML_MODELS_DIR
 
-# Training data for document type classification
+# Training data for document type classification (60+ samples)
 DOC_TYPE_TRAINING_DATA = [
-    # Loan agreements
+    # ===== Loan agreements =====
     ("This Loan Agreement sets forth the terms of borrowing principal amount interest rate repayment schedule monthly installments", "loan"),
     ("Borrower agrees to repay the loan amount with interest over the specified term of 60 months", "loan"),
     ("The annual percentage rate APR for this loan is 8.5% fixed for the duration", "loan"),
@@ -26,8 +26,18 @@ DOC_TYPE_TRAINING_DATA = [
     ("Student loan disbursement agreement with income-driven repayment options", "loan"),
     ("Promissory note for borrowed funds with quarterly payment schedule", "loan"),
     ("Home equity line of credit HELOC agreement with variable draw period", "loan"),
-    
-    # Lease agreements
+    ("Unsecured personal loan terms repayment over 36 months fixed interest rate", "loan"),
+    ("Debt consolidation loan payoff of existing creditors with single monthly payment", "loan"),
+    ("Small business loan for equipment purchase with SBA guarantee terms", "loan"),
+    ("Payday alternative loan PAL with regulated interest rate and short term", "loan"),
+    ("Construction loan for building project with interest only payments during build phase", "loan"),
+    ("Bridge loan financing for property purchase with 12 month term balloon payment", "loan"),
+    ("Hard money loan for real estate investment with 70% LTV ratio", "loan"),
+    ("Veterans Affairs VA loan with zero down payment and competitive rate", "loan"),
+    ("FHA insured mortgage loan with 3.5% down payment requirement", "loan"),
+    ("Reverse mortgage loan for homeowners aged 62 and older with no monthly payments", "loan"),
+
+    # ===== Lease agreements =====
     ("This Lease Agreement is for rental of the property located at 456 Oak Avenue", "lease"),
     ("Tenant agrees to pay monthly rent of $2000 for the residential premises", "lease"),
     ("Security deposit of one month rent is required prior to occupancy", "lease"),
@@ -38,8 +48,18 @@ DOC_TYPE_TRAINING_DATA = [
     ("Apartment rental agreement with utilities included in monthly payment", "lease"),
     ("Sublease agreement between primary tenant and subtenant for remainder of term", "lease"),
     ("Triple net lease NNN for commercial property with tenant responsible for expenses", "lease"),
-    
-    # Credit card agreements
+    ("Month to month rental agreement with 30 day termination notice required", "lease"),
+    ("Lease to own agreement with portion of rent applied to future purchase", "lease"),
+    ("Furnished apartment lease including all appliances and utilities in rent", "lease"),
+    ("Short term vacation rental agreement for property use less than 30 days", "lease"),
+    ("Roommate agreement outlining shared common area responsibility and rent split", "lease"),
+    ("Office space shared lease with coworking amenities and meeting room access", "lease"),
+    ("Industrial warehouse lease with loading dock access and 24 hour security", "lease"),
+    ("Agricultural land lease for crop cultivation with water rights included", "lease"),
+    ("Ground lease for building development on leased land with 99 year term", "lease"),
+    ("Rent controlled apartment lease renewal with regulated rent increase limits", "lease"),
+
+    # ===== Credit card agreements =====
     ("This Credit Card Agreement governs the use of your credit card account and all transactions", "credit_card"),
     ("Minimum payment of 2% of outstanding balance or $25 whichever is greater is due monthly", "credit_card"),
     ("Cash advance APR is 24.99% with a 3% transaction fee minimum $10", "credit_card"),
@@ -50,6 +70,16 @@ DOC_TYPE_TRAINING_DATA = [
     ("Annual fee of $95 waived for first year cardmember benefit", "credit_card"),
     ("Purchase APR ranges from 15.99% to 23.99% based on creditworthiness", "credit_card"),
     ("Credit card cardholder agreement for platinum rewards visa account", "credit_card"),
+    ("Business credit card with employee spending controls and expense categorization", "credit_card"),
+    ("Student credit card with lower credit limit and credit building tools", "credit_card"),
+    ("Secured credit card requiring refundable deposit equal to the credit limit", "credit_card"),
+    ("Premium travel rewards card with annual travel credit and lounge access", "credit_card"),
+    ("Cash back credit card with rotating quarterly bonus categories 5% back", "credit_card"),
+    ("Store credit card redeemable only at specific retailer with 10% first purchase discount", "credit_card"),
+    ("Charge card with no preset spending limit and full balance due each month", "credit_card"),
+    ("Gold rewards card with points multiplier on dining and grocery purchases", "credit_card"),
+    ("Airline co-branded credit card with free checked bag priority boarding", "credit_card"),
+    ("Hotel rewards credit card with free night certificate each anniversary year", "credit_card"),
 ]
 
 
@@ -80,10 +110,15 @@ class DocumentTypeClassifier:
             ('clf', SVC(kernel='linear', probability=True, random_state=42))
         ])
         
-        # Train-test split
-        X_train, X_test, y_train, y_test = train_test_split(
-            texts, labels, test_size=0.2, random_state=42, stratify=labels
-        )
+        # Train-test split (skip stratify if too few samples per class)
+        try:
+            X_train, X_test, y_train, y_test = train_test_split(
+                texts, labels, test_size=0.2, random_state=42, stratify=labels
+            )
+        except ValueError:
+            X_train, X_test, y_train, y_test = train_test_split(
+                texts, labels, test_size=0.2, random_state=42
+            )
         
         # Train
         self.pipeline.fit(X_train, y_train)

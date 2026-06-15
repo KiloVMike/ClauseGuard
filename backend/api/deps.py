@@ -2,6 +2,7 @@
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from fastapi import Request, HTTPException
 from typing import Optional
+from pymongo import server_api
 
 from core.config import MONGO_URL, DB_NAME
 from core.security import get_current_user, get_current_user_optional
@@ -15,7 +16,7 @@ async def get_database() -> AsyncIOMotorDatabase:
     """Get database connection."""
     global _client, _db
     if _db is None:
-        _client = AsyncIOMotorClient(MONGO_URL)
+        _client = AsyncIOMotorClient(MONGO_URL, server_api=server_api.ServerApi('1'))
         _db = _client[DB_NAME]
     return _db
 

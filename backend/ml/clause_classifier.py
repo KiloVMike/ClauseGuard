@@ -13,9 +13,9 @@ from sklearn.metrics import classification_report, accuracy_score
 
 from core.config import ML_MODELS_DIR
 
-# Training data for clause classification
+# Training data for clause classification (100+ samples)
 TRAINING_DATA = [
-    # Harmful clauses
+    # ===== Harmful clauses =====
     ("Late payments will incur a penalty of 5% per month on the outstanding balance", "harmful"),
     ("Borrower shall pay a prepayment penalty of 3% of the outstanding principal", "harmful"),
     ("Lender reserves the right to unilaterally modify the terms of this Agreement", "harmful"),
@@ -36,8 +36,33 @@ TRAINING_DATA = [
     ("Borrower agrees to pay all collection costs and attorney fees", "harmful"),
     ("Security interest in all current and future assets", "harmful"),
     ("Automatic payment increases of 5% annually", "harmful"),
+    ("Mandatory binding arbitration with costs borne by borrower regardless of outcome", "harmful"),
+    ("Lender may assign the agreement to any third party without borrower consent", "harmful"),
+    ("Minimum usage fee applies even if account is not used", "harmful"),
+    ("Borrower must maintain a compensating balance of 10% of the loan amount", "harmful"),
+    ("Inactivity fee of $15 per month after 90 days of non-use", "harmful"),
+    ("Credit limit may be reduced at any time without notice", "harmful"),
+    ("Foreign transaction fee of 5% applies to all international purchases", "harmful"),
+    ("Returned payment fee of $50 regardless of the payment amount", "harmful"),
+    ("Document preparation fee of $200 non-refundable", "harmful"),
+    ("Origination fee of 5% of the loan amount deducted from disbursement", "harmful"),
+    ("Lender may offset debt from any accounts held at the institution", "harmful"),
+    ("Borrower waives all rights to rescind the agreement after signing", "harmful"),
+    ("Automatic debit authorization required with no opt-out option", "harmful"),
+    ("Credit insurance fee automatically added unless borrower opts out in writing", "harmful"),
+    ("Cash advance fee of 10% of the amount with no cap", "harmful"),
+    ("Guarantor required even for qualified borrowers", "harmful"),
+    ("Monthly maintenance fee of $25 charged regardless of account activity", "harmful"),
+    ("Cure period is limited to 5 days for all defaults", "harmful"),
+    ("Borrower waives right to class action participation", "harmful"),
+    ("Lender may repossess collateral without prior notice", "harmful"),
+    ("Wire transfer fee of $45 for all incoming and outgoing transfers", "harmful"),
+    ("Closing costs include a processing fee equal to 2% of the loan value", "harmful"),
+    ("Account closure fee of $100 applies within the first 12 months", "harmful"),
+    ("Lien placed on all personal property including future acquisitions", "harmful"),
+    ("Borrower liable for lender legal fees in any collection action", "harmful"),
     
-    # Beneficial clauses
+    # ===== Beneficial clauses =====
     ("A grace period of 10 days is provided for all payments before late fees apply", "beneficial"),
     ("No prepayment penalty shall apply to early payoff", "beneficial"),
     ("Interest rate shall remain fixed for the entire loan term", "beneficial"),
@@ -58,6 +83,31 @@ TRAINING_DATA = [
     ("Clear monthly statements with all fees itemized", "beneficial"),
     ("Fair dispute resolution process with neutral arbiter", "beneficial"),
     ("Rate reduction after 12 months of on-time payments", "beneficial"),
+    ("Interest rate decreases automatically after 24 on-time payments", "beneficial"),
+    ("Automatic payment plan with 0.25% rate discount", "beneficial"),
+    ("Free financial counseling included with the account", "beneficial"),
+    ("No foreign transaction fees on any purchases worldwide", "beneficial"),
+    ("Fraud protection guarantees zero liability for all unauthorized charges", "beneficial"),
+    ("Extended warranty coverage on purchases made with the card", "beneficial"),
+    ("Purchase protection against damage or theft for 120 days", "beneficial"),
+    ("Price protection refunds the difference if an item price drops within 60 days", "beneficial"),
+    ("Concierge service available 24/7 for cardholders", "beneficial"),
+    ("Travel insurance included for flights booked with the card", "beneficial"),
+    ("Cell phone protection when monthly bill is paid with the card", "beneficial"),
+    ("Borrower may skip one payment per year without penalty", "beneficial"),
+    ("Rate reduction for auto-pay enrollment", "beneficial"),
+    ("No charge for copies of statements or documents", "beneficial"),
+    ("Credit limit increase available after 6 months with no hard inquiry", "beneficial"),
+    ("Free access to credit score and credit report summary", "beneficial"),
+    ("Overdraft protection at no additional cost", "beneficial"),
+    ("No penalty APR for late payments under 60 days", "beneficial"),
+    ("Loyalty bonus of 10,000 points after first year", "beneficial"),
+    ("Complimentary airport lounge access with the premium tier", "beneficial"),
+    ("Rental car insurance included when using the card for booking", "beneficial"),
+    ("Return protection refunds items the merchant won't accept", "beneficial"),
+    ("Borrower may request a payment deferral for up to 3 months annually", "beneficial"),
+    ("Emergency card replacement and cash advance within 24 hours", "beneficial"),
+    ("No minimum interest charge on small balances under $5", "beneficial"),
 ]
 
 
@@ -88,10 +138,15 @@ class ClauseClassifier:
             ('clf', MultinomialNB(alpha=0.1))
         ])
         
-        # Train-test split
-        X_train, X_test, y_train, y_test = train_test_split(
-            texts, labels, test_size=0.2, random_state=42, stratify=labels
-        )
+        # Train-test split (skip stratify if too few samples per class)
+        try:
+            X_train, X_test, y_train, y_test = train_test_split(
+                texts, labels, test_size=0.2, random_state=42, stratify=labels
+            )
+        except ValueError:
+            X_train, X_test, y_train, y_test = train_test_split(
+                texts, labels, test_size=0.2, random_state=42
+            )
         
         # Train
         self.pipeline.fit(X_train, y_train)

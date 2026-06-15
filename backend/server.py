@@ -7,6 +7,9 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.errors import RateLimitExceeded
 from dotenv import load_dotenv
 
 # Load environment variables first
@@ -19,6 +22,7 @@ os.environ['HF_HOME'] = MODEL_CACHE_DIR
 os.environ['TRANSFORMERS_CACHE'] = MODEL_CACHE_DIR
 
 from core.config import CORS_ORIGINS, ML_MODELS_DIR, UPLOAD_DIR, CHROMA_PERSIST_DIR
+from core.limiter import limiter
 from api.endpoints import auth, upload, analyze, chat, ml
 
 
@@ -88,6 +92,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Rate limiting
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # Include routers
 app.include_router(auth.router, prefix="/api")

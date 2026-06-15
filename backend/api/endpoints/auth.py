@@ -7,7 +7,8 @@ from typing import Optional
 
 from api.deps import get_database
 from core.security import create_access_token, decode_token, generate_user_id
-from core.config import OAUTH_SESSION_URL
+from core.config import OAUTH_SESSION_URL, IS_PRODUCTION
+from core.limiter import limiter
 from models.user import UserCreate, UserLogin, create_user, authenticate_user, get_user_by_id, upsert_google_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -24,7 +25,8 @@ class TokenResponse(BaseModel):
 
 
 @router.post("/register")
-async def register(user_data: UserCreate, response: Response):
+@limiter.limit("5/minute")
+async def register(request: Request, user_data: UserCreate, response: Response):
     """Register a new user with email/password."""
     db = await get_database()
     try:
@@ -36,8 +38,8 @@ async def register(user_data: UserCreate, response: Response):
             key="session_token",
             value=token,
             httponly=True,
-            secure=True,
-            samesite="none",
+            secure=IS_PRODUCTION,
+            samesite="lax" if not IS_PRODUCTION else "none",
             path="/",
             max_age=7 * 24 * 60 * 60  # 7 days
         )
@@ -52,7 +54,8 @@ async def register(user_data: UserCreate, response: Response):
 
 
 @router.post("/login")
-async def login(credentials: UserLogin, response: Response):
+@limiter.limit("10/minute")
+async def login(request: Request, credentials: UserLogin, response: Response):
     """Login with email/password."""
     db = await get_database()
     user = await authenticate_user(db, credentials.email, credentials.password)
@@ -67,8 +70,8 @@ async def login(credentials: UserLogin, response: Response):
         key="session_token",
         value=token,
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=IS_PRODUCTION,
+        samesite="lax" if not IS_PRODUCTION else "none",
         path="/",
         max_age=7 * 24 * 60 * 60  # 7 days
     )
@@ -82,7 +85,8 @@ async def login(credentials: UserLogin, response: Response):
 
 # REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 @router.post("/session")
-async def process_session(session_req: SessionRequest, response: Response):
+@limiter.limit("10/minute")
+async def process_session(request: Request, session_req: SessionRequest, response: Response):
     """Process session_id from OAuth callback."""
     if not OAUTH_SESSION_URL:
         raise HTTPException(status_code=503, detail="OAuth not configured")
@@ -114,8 +118,8 @@ async def process_session(session_req: SessionRequest, response: Response):
         key="session_token",
         value=token,
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=IS_PRODUCTION,
+        samesite="lax" if not IS_PRODUCTION else "none",
         path="/",
         max_age=7 * 24 * 60 * 60  # 7 days
     )
@@ -167,7 +171,7 @@ async def logout(response: Response):
     response.delete_cookie(
         key="session_token",
         path="/",
-        secure=True,
-        samesite="none"
+        secure=IS_PRODUCTION,
+        samesite="lax" if not IS_PRODUCTION else "none"
     )
     return {"message": "Logged out successfully"}

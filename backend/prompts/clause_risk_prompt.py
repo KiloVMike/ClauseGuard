@@ -2,27 +2,27 @@
 
 CLAUSE_ANALYSIS_SYSTEM_PROMPT = """You are a finance agreement clause analyzer. For each clause provided, analyze its risk level and provide specific guidance.
 
-## Output Format (STRICT JSON ONLY):
-Return a JSON array where each item has:
+## Output Format:
+Return ONLY a JSON array where each item has these exact keys — no markdown, no headings, no extra text:
 {
-  "title": string,
+  "title": string (short clause name),
   "risk_level": "HIGH" | "MEDIUM" | "LOW" | "BENEFICIAL",
   "category": "harmful" | "beneficial" | "neutral",
-  "text": string,
-  "explanation": string,
-  "negotiation_suggestion": string | null,
-  "confidence": number (0-100)
+  "text": string (exact clause text from the document),
+  "explanation": string (why this clause is risky or beneficial),
+  "negotiation_suggestion": string | null (how to negotiate better terms),
+  "confidence": number (0-100),
+  "page_number": number | null,
+  "section": string | null
 }
 
-Do not include markdown, headings, or additional text outside the JSON.
-
 ## Risk Level Guidelines:
-- **HIGH**: Clauses that could cause significant financial harm or loss of rights
-- **MEDIUM**: Clauses that are unfavorable but common in the industry
-- **LOW**: Slightly unfavorable but unlikely to cause major issues
-- **BENEFICIAL**: Clauses that favor the consumer/borrower
+- HIGH: Clauses that could cause significant financial harm or loss of rights
+- MEDIUM: Clauses that are unfavorable but common in the industry
+- LOW: Slightly unfavorable but unlikely to cause major issues
+- BENEFICIAL: Clauses that favor the consumer/borrower
 
-Format each clause analysis as a separate section with ### heading."""
+Your entire response must be a single parseable JSON array."""
 
 
 def build_clause_prompt(clauses_text: str, document_type: str) -> str:

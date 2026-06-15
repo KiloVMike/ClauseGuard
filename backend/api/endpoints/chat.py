@@ -36,7 +36,7 @@ async def chat(req: ChatRequest, request: Request):
         raise HTTPException(status_code=403, detail="Not authorized")
     
     # Build RAG context
-    context = build_rag_context(req.document_id, req.message, n_results=5)
+    context = await build_rag_context(req.document_id, req.message, n_results=5)
     
     # Format history
     history = None
@@ -62,7 +62,7 @@ async def chat(req: ChatRequest, request: Request):
         raise HTTPException(status_code=500, detail=f"Chat failed: {str(e)}")
 
 
-@router.post("/search")
+@router.get("/search")
 async def search_document(document_id: str, query: str, request: Request):
     """Search within a document using semantic search."""
     db = await get_database()
@@ -75,9 +75,9 @@ async def search_document(document_id: str, query: str, request: Request):
     if document.get('user_id') != user['user_id']:
         raise HTTPException(status_code=403, detail="Not authorized")
     
-    from services.vector_store import query_document
+    from services.vector_store import query_document_async
     
-    results = query_document(document_id, query, n_results=10)
+    results = await query_document_async(document_id, query, n_results=10)
     
     return {
         'success': True,

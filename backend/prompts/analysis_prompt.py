@@ -28,29 +28,27 @@ ANALYSIS_SYSTEM_PROMPT = """You are an expert finance agreement analyzer special
 - Rate caps or guarantees
 - Right to cure defaults
 
-## Output Format (STRICT JSON ONLY):
-Return a single JSON object with these keys:
+## Output Format:
+Return ONLY a single JSON object with these exact keys — no markdown, no headings, no extra text before or after:
 {
   "overall_risk_score": number (0-10),
   "overall_rating": "Good" | "Mixed" | "Bad",
   "recommendation": "Safe to Sign" | "Negotiate Terms" | "Walk Away",
-  "summary": string,
-  "checklist": [string],
-  "questions_for_lender": [string],
-  "alternatives_if_refused": [string]
+  "summary": string (2-3 sentence summary of key findings),
+  "checklist": [string] (action items before signing),
+  "questions_for_lender": [string] (clarifying questions to ask),
+  "alternatives_if_refused": [string] (fallback options)
 }
 
-Do not include markdown, headings, or additional text outside the JSON.
-
-Be thorough but concise. Focus on actionable insights."""
+Your entire response must be a single parseable JSON object."""
 
 
 def build_analysis_prompt(document_text: str, document_type: str) -> str:
     """Build the analysis prompt for a document."""
-    return f"""Please analyze the following {document_type} agreement:
+    return f"""Analyze the following {document_type} agreement and return the JSON analysis:
 
 ---
 {document_text[:15000]}
 ---
 
-Provide a comprehensive risk analysis following the framework in your instructions. Be specific about problematic language, but return ONLY the JSON object described."""
+Apply the risk analysis framework from your instructions. Return ONLY the JSON object."""

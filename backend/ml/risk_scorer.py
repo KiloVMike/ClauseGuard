@@ -22,7 +22,15 @@ RISK_TRAINING_DATA = [
     ("Interest compounds daily at 24%. Late fee $75 plus 8% of balance. No hardship provisions.", 8.5),
     ("Confession of judgment clause. Security interest in all assets. No right to dispute.", 9.5),
     ("Rate increases automatically 3% annually. Minimum payment trap structure. Early termination fee 10%.", 7.5),
-    
+    ("Discretionary interest rate adjustments monthly. Unlimited late fees. No cancellation rights. Mandatory binding arbitration.", 9.0),
+    ("Floating interest rate with 25% ceiling. 7% origination fee. Daily compounding. Automatic renewal with 5% penalty.", 8.0),
+    ("Balloon payment after 36 months. Deferred interest accrues from day one. Mandatory escrow account fee.", 7.5),
+    ("Lender can demand full repayment at any time. No notice required. All personal property as collateral.", 9.5),
+    ("Minimum payment covers interest only. Negative amortization. Deferred principal grows unlimited.", 8.5),
+    ("Interest rate 29.99% default APR. Retroactive penalty applied to entire balance. No grace period.", 9.0),
+    ("Borrower bears all foreign exchange risk. Unlimited rate adjustments. No cap on total interest.", 8.0),
+    ("Automatic renewal with fee of $300. No reminder sent. Opt-out window only 10 days before renewal.", 7.5),
+
     # Medium risk (4-6.9)
     ("Interest rate 18% fixed. Late fee of $35 after 15 day grace period. Standard arbitration clause.", 5.5),
     ("Prepayment penalty 2% in first year only. Annual fee $95. Grace period 10 days.", 5.0),
@@ -30,7 +38,15 @@ RISK_TRAINING_DATA = [
     ("Auto-renewal with 30 day notice required. Moderate late fees. Basic dispute process.", 5.5),
     ("Cross-collateral limited to related accounts. Rate lock for 6 months. Some hidden fees.", 6.5),
     ("Arbitration required but neutral arbiter. Jurisdiction in neighboring state. Moderate penalties.", 4.5),
-    
+    ("Interest only payments for first 12 months. Variable rate prime plus 8%. Annual fee $150.", 6.0),
+    ("Credit limit may be reviewed annually. Over-limit fee $35. Late payment up to $40.", 5.0),
+    ("Balance transfer fee 4% each transfer. Foreign transaction fee 3%. Cash advance fee 5%.", 5.5),
+    ("Introductory rate 0% for 6 months then 15.99% variable. Minimum payment 3% of balance.", 4.5),
+    ("Origination fee 2% of principal. Prepayment allowed with 1% penalty in first 2 years.", 5.5),
+    ("Automatic payment discount 0.25%. Paper statement fee $2 per month. No e-signature waiver.", 4.0),
+    ("Monthly service fee $12 unless minimum balance $5000 maintained. ATM fee $3 per withdrawal.", 5.0),
+    ("Returned check fee $35. Stop payment fee $30. Cashier check fee $10. Research fee $25.", 4.5),
+
     # Low risk (0-3.9)
     ("Fixed rate 8%. No prepayment penalty. 30 day grace period. All fees disclosed. Right to cure.", 2.0),
     ("No annual fee. Cash back rewards. Zero liability. Free credit monitoring. Clear terms.", 1.5),
@@ -40,6 +56,14 @@ RISK_TRAINING_DATA = [
     ("All terms clearly stated. Consumer-friendly cancellation. No cross-collateralization. Fair rates.", 1.0),
     ("Interest rate below market average. Multiple grace periods. Free balance transfers. No hidden fees.", 1.5),
     ("Standard terms with consumer protections. Reasonable late fees. Clear dispute process.", 3.5),
+    ("Fixed rate 5.99% APR. No annual fee. Free automatic payments. 25 day grace period on purchases.", 1.0),
+    ("Zero liability fraud protection. Free credit score access. Travel rewards with no blackout dates.", 1.5),
+    ("Rate reduction of 2% after 12 on-time payments. No fee balance transfers. Free additional cards.", 2.0),
+    ("Clear fee schedule in simple language. No surprise fees. Free customer support 24/7.", 2.5),
+    ("Right to cancel within 14 days for full refund. No questions asked return policy.", 1.0),
+    ("All rates locked for 5 years. No hidden escalation clauses. Annual cap on total fees.", 2.0),
+    ("Personalized financial wellness program included. Free credit counseling sessions annually.", 1.5),
+    ("No minimum balance requirement. Free unlimited transactions. No monthly maintenance fee.", 0.5),
 ]
 
 

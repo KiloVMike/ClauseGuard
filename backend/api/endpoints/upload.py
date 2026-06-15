@@ -60,10 +60,10 @@ async def _persist_file(file_path: Path, file_bytes: bytes) -> None:
         await fh.write(file_bytes)
 
 
-def _prepare_rag(document_id: str, text: str) -> int:
+async def _prepare_rag(document_id: str, text: str) -> int:
     """Run RAG preparation and return chunk count (0 on failure)."""
     try:
-        result = prepare_document_for_rag(document_id, text)
+        result = await prepare_document_for_rag(document_id, text)
         return result['chunk_count']
     except Exception as exc:
         print(f"Warning: RAG preparation failed: {exc}")
@@ -102,7 +102,7 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
         document_type=document_type,
     )
     document = await create_document(db, doc_data, user_id)
-    document['chunk_count'] = _prepare_rag(document['document_id'], extracted_text)
+    document['chunk_count'] = await _prepare_rag(document['document_id'], extracted_text)
 
     return {
         'success': True,

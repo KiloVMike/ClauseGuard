@@ -12,6 +12,9 @@ DB_NAME = os.environ.get('DB_NAME', 'test_database')
 # CORS
 CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*')
 
+# Environment
+IS_PRODUCTION = os.environ.get('IS_PRODUCTION', 'false').lower() == 'true'
+
 # LLM
 LLM_API_KEY = os.environ.get('LLM_API_KEY')
 LLM_PROVIDER = os.environ.get('LLM_PROVIDER', 'openai')
