@@ -26,8 +26,56 @@ class AnalyzeRequest(BaseModel):
 # ---------------------------------------------------------------------------
 
 def _run_ml_risk_scoring(text: str) -> dict:
-    """Run ML-based risk scoring on the document text."""
-    return score_document_risk(text[:10000])
+    """Run ML-based risk scoring with keyword heuristic fallback.
+
+    The ML model defaults to ~6.1 for out-of-vocabulary text, making it
+    useless as a fallback when the LLM is unavailable. We supplement it
+    with a simple keyword-based heuristic that actually varies by content.
+    """
+    sample = text[:10000].lower()
+
+    harmful_words = ['penalty', 'interest', 'arbitration', 'waive', 'default',
+                     'acceleration', 'collateral', 'lien', 'confession', 'judgment',
+                     'unilateral', 'hidden fee', 'prepayment penalty', 'variable rate',
+                     'cross-collateral', 'late fee', 'origination fee', 'inactivity',
+                     'minimum usage', 'offset', 'repossess', 'surrender', 'binding']
+    beneficial_words = ['grace period', 'no penalty', 'fixed rate', 'disclosure',
+                        'right to cure', 'hardship', 'mediation', 'cap',
+                        'zero liability', 'fraud protection', 'no annual fee',
+                        'rate lock', 'free', 'waiver of', 'discount', 'reward',
+                        'cancellation', 'refund', 'no fee', 'transparent']
+
+    harmful_count = sum(1 for w in harmful_words if w in sample)
+    beneficial_count = sum(1 for w in beneficial_words if w in sample)
+    total_keywords = harmful_count + beneficial_count or 1
+
+    # Heuristic score 0-10 based on harmful vs beneficial ratio
+    heuristic_score = (harmful_count / total_keywords) * 10.0
+    heuristic_score = min(10.0, max(0.0, heuristic_score))
+
+    ml_result = score_document_risk(sample)
+
+    # If ML is in default range (5.5-6.5) and we have keyword signals, prefer heuristic
+    ml_score = ml_result['score']
+    if 5.5 <= ml_score <= 6.5 and total_keywords > 3:
+        score = round(heuristic_score, 1)
+    else:
+        score = round(ml_score, 1)
+
+    score = min(10.0, max(0.0, score))
+    level = 'MEDIUM'
+    recommendation = 'Negotiate Terms'
+    if score <= 3:
+        level = 'LOW'
+        recommendation = 'Safe to Sign'
+    elif score <= 6:
+        level = 'MEDIUM'
+        recommendation = 'Negotiate Terms'
+    else:
+        level = 'HIGH'
+        recommendation = 'Consider Alternatives'
+
+    return {'score': score, 'level': level, 'recommendation': recommendation}
 
 
 async def _run_llm_analysis(text: str, doc_type: str) -> dict:
@@ -144,16 +192,19 @@ def _generate_fallback_alternatives(clauses: list) -> list:
 def _build_final_result(risk_result: dict, llm_result: dict, clauses: list, source_text: str = None) -> dict:
     """Combine ML and LLM outputs into the final analysis payload."""
     llm_score = llm_result.get('overall_risk_score')
-    ml_score = risk_result.get('score')
+    heuristic_score = risk_result.get('score')
 
     is_fallback = llm_result.get('llm_fallback')
 
     if is_fallback:
-        print("Warning: LLM returned fallback response, using ML score")
-        score = ml_score if ml_score is not None else 5.0
+        print("Warning: LLM returned fallback response, using heuristic score")
+        score = heuristic_score if heuristic_score is not None else 5.0
     else:
-        score = llm_score if llm_score is not None else ml_score
+        score = llm_score if llm_score is not None else heuristic_score
         score = 5.0 if score is None else float(score)
+        # If LLM gave a generic mid-range score (5-7), prefer the heuristic
+        if 5.0 <= score <= 7.0 and heuristic_score is not None:
+            score = heuristic_score
 
     rating, recommendation = _score_to_rating(score)
 
@@ -240,8 +291,11 @@ async def analyze_document_endpoint(req: AnalyzeRequest, request: Request):
 
         risk_result = _run_ml_risk_scoring(extracted_text)
         llm_result = await _run_llm_analysis(extracted_text, document_type)
-        clauses = await _run_clause_analysis(extracted_text, document_type)
-        clauses = _merge_ml_classifications(clauses)
+        if llm_result.get('llm_fallback'):
+            clauses = []
+        else:
+            clauses = await _run_clause_analysis(extracted_text, document_type)
+            clauses = _merge_ml_classifications(clauses)
 
         result = _build_final_result(risk_result, llm_result, clauses, source_text=extracted_text)
 

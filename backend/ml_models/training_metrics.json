@@ -80,7 +80,7 @@
       }
     }
   },
-  "timestamp": "2026-06-16T00:37:09.152945",
+  "timestamp": "2026-06-16T01:37:29.724191",
   "training_data_sizes": {
     "clause_classifier": 90,
     "risk_scorer": 44,

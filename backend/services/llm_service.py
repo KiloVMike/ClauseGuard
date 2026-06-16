@@ -64,8 +64,6 @@ def _require_llm_key() -> None:
 
 
 def _limit_for_ollama(text: str, max_chars: int) -> str:
-    if LLM_PROVIDER != "ollama":
-        return text
     if not text:
         return text
     return text[:max_chars]
@@ -213,6 +211,23 @@ def parse_clause_response(response: str) -> list:
         if clauses:
             return clauses
 
+    if isinstance(parsed, dict):
+        # Check if dict has a 'clauses' wrapper key
+        for key in ('clauses', 'clause', 'results', 'data', 'items'):
+            inner = parsed.get(key)
+            if isinstance(inner, list):
+                clauses = []
+                for entry in inner:
+                    normalized = _normalize_clause_entry(entry)
+                    if normalized:
+                        clauses.append(normalized)
+                if clauses:
+                    return clauses
+        # Try single dict as clause
+        normalized = _normalize_clause_entry(parsed)
+        if normalized:
+            return [normalized]
+
     clauses = []
     sections = re.split(
         r'(?=###\s*|##\s+|(?<=\n)\*\*[^\*]+\*\*|(?<=\n)\d+\.\s+[A-Z])',
@@ -231,6 +246,16 @@ def parse_clause_response(response: str) -> list:
 
 def _build_clause_from_section(section: str) -> dict:
     """Extract all fields from a single clause section block."""
+    trimmed = section.strip()
+    if trimmed.startswith('{'):
+        try:
+            obj = json.loads(trimmed)
+            normalized = _normalize_clause_entry(obj)
+            if normalized:
+                return normalized
+        except Exception:
+            pass
+
     risk_level, category = _extract_risk_and_category(section)
     return {
         'clause_id': f"clause_{uuid.uuid4().hex[:8]}",
@@ -270,12 +295,15 @@ def _extract_clause_text(section: str) -> str:
     )
     if match:
         text = match.group(1).strip()[:500]
-        # Strip leading non-word chars (colons, quotes) and trailing quotes
         text = text.lstrip(':;,\'"').strip()
         text = text.rstrip('"\'')
+        # Stop at JSON field boundary if present
+        stripped = text.strip()
+        idx = stripped.find('","')
+        if idx != -1 and idx < len(stripped) - 2:
+            text = stripped[:idx].strip()
     else:
         text = section.strip()[:500]
-    # Final cleanup: if text is wrapped in quotes, remove them
     text = text.strip()
     if text.startswith('"') and text.endswith('"'):
         text = text[1:-1]
@@ -327,7 +355,38 @@ def _extract_json_payload(response: str):
     try:
         return json.loads(cleaned)
     except Exception:
-        return None
+        pass
+
+    # Last resort: scan for individual JSON objects and return as list
+    try:
+        objects = []
+        idx = 0
+        while True:
+            start = cleaned.find('{', idx)
+            if start == -1:
+                break
+            depth = 0
+            for i in range(start, len(cleaned)):
+                if cleaned[i] == '{':
+                    depth += 1
+                elif cleaned[i] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        try:
+                            obj = json.loads(cleaned[start:i+1])
+                            objects.append(obj)
+                        except Exception:
+                            pass
+                        idx = i + 1
+                        break
+            else:
+                break
+        if len(objects) > 1:
+            return objects
+    except Exception:
+        pass
+
+    return None
 
 
 def _strip_code_fences(text: str) -> str:

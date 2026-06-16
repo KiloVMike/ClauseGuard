@@ -40,7 +40,7 @@ class LlmChat:
             return self._generate_fallback_response(message.text)
 
         try:
-            client_kwargs = {"api_key": api_key, "timeout": 60.0}
+            client_kwargs = {"api_key": api_key, "timeout": 15.0}
             base_url = os.environ.get("LLM_BASE_URL")
             if base_url:
                 client_kwargs["base_url"] = base_url

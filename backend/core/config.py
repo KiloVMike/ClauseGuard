@@ -24,7 +24,7 @@ OLLAMA_BASE_URL = os.environ.get('OLLAMA_BASE_URL', 'http://localhost:11434')
 OLLAMA_TIMEOUT = int(os.environ.get('OLLAMA_TIMEOUT', '300'))
 OLLAMA_NUM_PREDICT = int(os.environ.get('OLLAMA_NUM_PREDICT', '256'))
 # Default clamping: keep prompts reasonably small to improve latency and avoid timeouts
-OLLAMA_MAX_ANALYSIS_CHARS = int(os.environ.get('OLLAMA_MAX_ANALYSIS_CHARS', '3000'))
+OLLAMA_MAX_ANALYSIS_CHARS = int(os.environ.get('OLLAMA_MAX_ANALYSIS_CHARS', '4000'))
 OLLAMA_MAX_CLAUSE_CHARS = int(os.environ.get('OLLAMA_MAX_CLAUSE_CHARS', '3000'))
 OLLAMA_MAX_CHAT_CHARS = int(os.environ.get('OLLAMA_MAX_CHAT_CHARS', '2000'))
 
