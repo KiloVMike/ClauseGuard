@@ -1,0 +1,70 @@
+name: Frontend Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "yarn"
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: yarn install --frozen-lockfile || yarn install
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          CI: "false"
+          REACT_APP_BACKEND_URL: "http://localhost:8001"
+        run: yarn build
+
+      - name: Install Playwright
+        run: |
+          mkdir -p screenshot-tool screenshots
+          cd screenshot-tool
+          npm init -y
+          npm install playwright
+          npx playwright install --with-deps chromium
+
+      - name: Serve build and take screenshots
+        run: |
+          cat > screenshot-tool/shoot.mjs <<'EOF'
+          import { chromium } from 'playwright';
+          const routes = [
+            ['/', 'home.png'],
+            ['/login', 'login.png'],
+            ['/register', 'register.png'],
+          ];
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+          for (const [route, file] of routes) {
+            await page.goto(`http://127.0.0.1:3000${route}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForTimeout(4000);
+            await page.screenshot({ path: `screenshots/${file}`, fullPage: true });
+            console.log('saved', file);
+          }
+          await browser.close();
+          EOF
+          nohup npx -y serve -s frontend/build -l 3000 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/ > /dev/null && break || sleep 2; done
+          curl -s -o /dev/null -w "server http:%{http_code}\n" http://127.0.0.1:3000/
+          node screenshot-tool/shoot.mjs
+          ls -lh screenshots/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClauseGuard-frontend-screenshots
+          path: screenshots/
+          if-no-files-found: error
