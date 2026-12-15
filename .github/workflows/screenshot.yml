@@ -42,20 +42,153 @@ jobs:
         run: |
           cat > screenshot-tool/shoot.mjs <<'EOF'
           import { chromium } from 'playwright';
-          const routes = [
-            ['/', 'home.png'],
-            ['/login', 'login.png'],
-            ['/register', 'register.png'],
+          import fs from 'node:fs';
+
+          const BASE = 'http://127.0.0.1:3000';
+          const USER = { id: 'demo-user', name: 'Demo User', email: 'demo@example.com' };
+          const DOCS = [
+            { document_id: 'demo-doc-1', filename: 'home_loan_agreement.pdf', document_type: 'Loan Agreement', page_count: 12, has_analysis: true, rating: 'Bad', risk_score: 7.4, analyzed_at: '2026-12-10T10:00:00Z' },
+            { document_id: 'demo-doc-2', filename: 'car_lease_contract.pdf', document_type: 'Lease Agreement', page_count: 8, has_analysis: true, rating: 'Good', risk_score: 3.1, analyzed_at: '2026-12-08T10:00:00Z' },
+            { document_id: 'demo-doc-3', filename: 'credit_card_terms.pdf', document_type: 'Credit Card', page_count: 5, has_analysis: false, rating: null, risk_score: null, analyzed_at: null },
           ];
+          const ML = {
+            success: true,
+            model_status: {
+              clause_classifier: { is_trained: true, metrics: { accuracy: 0.912, cv_mean: 0.898, train_size: 1240 } },
+              risk_scorer: { is_trained: true, metrics: { rmse: 0.842, r2: 0.87, train_size: 1240 } },
+              document_classifier: { is_trained: true, metrics: { accuracy: 0.965, cv_mean: 0.951, train_size: 1240 } },
+            },
+            training_metrics: {
+              training_data_sizes: { clause_classifier: 1240, risk_scorer: 1240, document_classifier: 1240 },
+              timestamp: '2026-12-10T10:00:00Z',
+            },
+          };
+          const ANALYSIS = {
+            overall_risk_score: 7.4,
+            overall_rating: 'Bad',
+            recommendation: 'Negotiate Terms',
+            summary: 'This loan agreement contains several high-risk clauses including penalty interest above 3% per month, unilateral modification rights, and a waived grace period. Review the flagged clauses before signing.',
+            clauses: [
+              { clause_id: 'c1', title: 'Penalty Interest Rate', risk_level: 'HIGH', text: 'Interest shall accrue at 4.5% per month on any overdue amount, compounded monthly, from the due date until full repayment.', explanation: 'Penalty rates above 3% per month are considered harmful and can rapidly increase the total cost of the loan.', negotiation_suggestion: 'Ask to cap the penalty rate at 2% per month and to stop compounding on overdue interest.', page_number: 3, confidence: 0.94 },
+              { clause_id: 'c2', title: 'Unilateral Modification Rights', risk_level: 'HIGH', text: 'The lender may modify any term of this agreement at any time without prior notice to the borrower.', explanation: 'Unilateral modification without notice removes your ability to predict costs and plan payments.', negotiation_suggestion: 'Request at least 30 days written notice and a right to terminate if terms materially change.', page_number: 5, confidence: 0.91 },
+              { clause_id: 'c3', title: 'Acceleration Without Grace Period', risk_level: 'MEDIUM', text: 'Upon a single missed payment, the entire outstanding balance shall become immediately due and payable.', explanation: 'Acceleration without a grace period can trigger default and collection action after one missed payment.', negotiation_suggestion: 'Ask for a grace period of at least 15 days and a cure period before acceleration.', page_number: 7, confidence: 0.88 },
+              { clause_id: 'c4', title: 'Transparent Fee Schedule', risk_level: 'BENEFICIAL', text: 'All fees are listed in Schedule A. No additional charges will apply unless agreed in writing.', explanation: 'A fixed, written fee schedule protects you from hidden or surprise charges.', negotiation_suggestion: 'Confirm Schedule A is attached to the final signed copy.', page_number: 2, confidence: 0.9 },
+            ],
+            checklist: [
+              'Confirm the penalty interest rate in writing',
+              'Ask for a grace period before acceleration',
+              'Verify the complete fee schedule (Schedule A)',
+              'Get unilateral modification clause removed or limited',
+            ],
+            questions_for_lender: [
+              'Can the interest rate change after signing?',
+              'What is the total cost if I miss one payment?',
+              'Can I prepay the loan without penalty?',
+            ],
+            alternatives_if_refused: [
+              'Compare offers from other lenders',
+              'Consider a credit union loan with standard terms',
+              'Seek legal advice before signing',
+            ],
+          };
+
           const browser = await chromium.launch();
-          const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-          for (const [route, file] of routes) {
-            await page.goto(`http://127.0.0.1:3000${route}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-            await page.waitForTimeout(4000);
-            await page.screenshot({ path: `screenshots/${file}`, fullPage: true });
+
+          // Generate a real sample PDF so the PDF viewer panel renders.
+          const pdfPage = await browser.newPage();
+          await pdfPage.setContent(`<html><body style="font-family:Arial;padding:40px;line-height:1.6">
+            <h1>Home Loan Agreement</h1><p><b>Lender:</b> Example Finance Ltd &nbsp; <b>Borrower:</b> Demo User</p>
+            <h2>Section 4.2 - Penalty Interest</h2>
+            <p>Interest shall accrue at 4.5% per month on any overdue amount, compounded monthly, from the due date until full repayment.</p>
+            <h2>Section 6.1 - Modification of Terms</h2>
+            <p>The lender may modify any term of this agreement at any time without prior notice to the borrower.</p>
+            <h2>Section 9.3 - Acceleration</h2>
+            <p>Upon a single missed payment, the entire outstanding balance shall become immediately due and payable.</p>
+            </body></html>`);
+          const pdfBuffer = await pdfPage.pdf({ format: 'A4', printBackground: true });
+          await pdfPage.close();
+
+          const cors = {
+            'Access-Control-Allow-Origin': BASE,
+            'Access-Control-Allow-Credentials': 'true',
+            'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+          };
+          async function installMocks(ctx) {
+            await ctx.route('http://localhost:8001/**', async (route) => {
+              const req = route.request();
+              const p = new URL(req.url()).pathname;
+              if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
+              const json = (obj, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(obj) });
+              if (p === '/api/auth/me') return json(USER);
+              if (p === '/api/auth/logout') return json({ success: true });
+              if (p === '/api/analyze/documents/list') return json({ success: true, documents: DOCS });
+              if (p === '/api/ml/metrics') return json(ML);
+              if (p === '/api/ml/train') return json({ success: true });
+              if (p.startsWith('/api/upload/') && p.endsWith('/file')) return route.fulfill({ status: 200, contentType: 'application/pdf', headers: cors, body: pdfBuffer });
+              if (p.startsWith('/api/chat')) return json({ success: true, response: 'This clause is risky because it lets the lender raise charges without notice. Ask for 30 days written notice (demo response).' });
+              if (p === '/api/analyze' || p.startsWith('/api/analyze/')) return json({ success: true, analysis: ANALYSIS });
+              return json({ success: true });
+            });
+          }
+
+          fs.mkdirSync('screenshots', { recursive: true });
+          async function shot(page, file, fullPage = true) {
+            await page.screenshot({ path: `screenshots/${file}`, fullPage });
             console.log('saved', file);
           }
+
+          // ---- Public pages ----
+          const pub = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+          await installMocks(pub);
+          const pubPage = await pub.newPage();
+          const publicRoutes = [
+            ['/', 'home.png'],
+            ['/upload', 'upload.png'],
+            ['/login', 'login.png'],
+            ['/register', 'register.png'],
+            ['/ml', 'ml.png'],
+          ];
+          for (const [route, file] of publicRoutes) {
+            try {
+              await pubPage.goto(BASE + route, { waitUntil: 'domcontentloaded', timeout: 60000 });
+              await pubPage.waitForTimeout(4500);
+              await shot(pubPage, file, true);
+            } catch (e) { console.log('FAILED', route, e.message); }
+          }
+          await pub.close();
+
+          // ---- Authenticated pages (demo login injected, API mocked) ----
+          const auth = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+          await installMocks(auth);
+          await auth.addInitScript(() => {
+            localStorage.setItem('auth-store', JSON.stringify({
+              state: { user: { id: 'demo-user', name: 'Demo User', email: 'demo@example.com' }, isAuthenticated: true },
+              version: 0,
+            }));
+          });
+          const page = await auth.newPage();
+          try {
+            await page.goto(BASE + '/dashboard', { waitUntil: 'domcontentloaded', timeout: 60000 });
+            await page.waitForTimeout(4000);
+            await shot(page, 'dashboard.png', true);
+
+            // Open the sample document the way a real user would.
+            await page.getByText('home_loan_agreement.pdf').first().click();
+            await page.waitForTimeout(7000);
+            await shot(page, 'analysis-clauses.png', false);
+
+            for (const [tab, file] of [['Summary Table', 'analysis-table.png'], ['Chat', 'analysis-chat.png'], ['Checklist', 'analysis-checklist.png']]) {
+              try {
+                await page.getByRole('tab', { name: new RegExp(tab) }).click();
+                await page.waitForTimeout(2000);
+                await shot(page, file, false);
+              } catch (e) { console.log('FAILED tab', tab, e.message); }
+            }
+          } catch (e) { console.log('FAILED protected pages', e.message); }
+          await auth.close();
           await browser.close();
+          console.log('done:', fs.readdirSync('screenshots'));
           EOF
           nohup npx -y serve -s frontend/build -l 3000 > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/ > /dev/null && break || sleep 2; done
